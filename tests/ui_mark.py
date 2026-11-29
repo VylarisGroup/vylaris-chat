@@ -11,7 +11,7 @@ def good(pg, scope):
     m = pg.locator(f'{scope} a[data-vl-mark]')
     return m.count() == 1 and m.is_visible() and m.inner_text().strip() == 'powered by VylarisChat' and m.get_attribute('href') == 'https://vylaris.ch'
 with sync_playwright() as p:
-    br = p.chromium.launch(executable_path='/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args=['--headless=new', '--no-sandbox'])
+    br = p.chromium.launch(executable_path=__import__('glob').glob('/opt/pw-browsers/chromium-*/chrome-linux*/chrome')[-1], args=['--headless=new', '--no-sandbox'])
     ctx = br.new_context(viewport={'width': 1400, 'height': 900}); pg = login(ctx)
     chk('Messenger: Hinweis unten in der Seitenleiste', good(pg, '#sidebar'))
     box = pg.locator('#sidebar a[data-vl-mark]').bounding_box(); sb = pg.locator('#sidebar').bounding_box()

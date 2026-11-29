@@ -32,6 +32,10 @@ final class Retention
         RateLimiter::purgeOld();
         $stats['drafts'] = Drafts::purgeOld();
         $stats['guests_expired'] = Auth::expireGuests();
+        $stats['reminders_sent'] = Reminders::sweep(true);
+        $stats['reminders_purged'] = Reminders::purgeOld();
+        Chat::expireMutes();
+        $stats['status_expired'] = Database::exec("UPDATE users SET status_message = '', status_until = NULL WHERE status_until IS NOT NULL AND status_until <= ?", [now()]);
         $stats['meetings_expired'] = Meets::expireOld();
         $stats['notifications'] = Database::exec('DELETE FROM notifications WHERE read_at IS NOT NULL AND read_at < ?', [gmdate('Y-m-d H:i:s', time() - 30 * 86400)]);
         $stats['tokens'] = Database::exec('DELETE FROM password_resets WHERE expires_at < ?', [gmdate('Y-m-d H:i:s', time() - 30 * 86400)])

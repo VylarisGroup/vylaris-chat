@@ -3,7 +3,8 @@
 import { mountMark } from './mark.js';
 import { api } from './api.js';
 import { store } from './store.js';
-import { h, icon, clear, userAvatar, convAvatar, longPress, listTime, url, debounce, humanSize, state } from './util.js';
+import { h, icon, clear, userAvatar, convAvatar, longPress, listTime, url, debounce, humanSize, state, isMuted } from './util.js';
+import { mutedSuffix, savedDialog } from './comfort.js';
 import { toast, menu, skeletonList } from './ui.js';
 import { convMenu } from './chat.js';
 import { notificationsPanel, settingsDialog, profileDialog, newChatDialog, shortcutsDialog } from './dialogs.js';
@@ -22,6 +23,7 @@ export function initSidebar(container) {
     el.logo,
     h('div', { class: 'flex items-center gap-0.5' },
       el.bell,
+      h('button', { class: 'btn-icon', 'aria-label': 'Gemerkt und Erinnerungen', title: 'Gemerkt und Erinnerungen', id: 'saved-btn', onclick: () => savedDialog() }, icon('bookmarks')),
       store.me.role === 'guest' ? null : h('button', { class: 'btn-icon', 'aria-label': 'Neue Unterhaltung', title: 'Neue Unterhaltung (Strg+Alt+N)', onclick: () => newChatDialog() }, icon('edit-alt'))));
 
   el.input = h('input', {
@@ -76,7 +78,7 @@ function renderTabs() {
   const counts = { chats: 0, groups: 0 };
   for (const c of store.conversations.values()) {
     if (c.archived) continue;
-    const n = c.muted ? c.unread_mentions : c.unread;
+    const n = isMuted(c) ? c.unread_mentions : c.unread;
     if (c.type === 'group') counts.groups += n; else counts.chats += n;
   }
   for (const [key, label] of [['chats', 'Chats'], ['groups', 'Gruppen'], ['contacts', 'Kontakte']]) {
@@ -90,15 +92,22 @@ function renderTabs() {
   }
 }
 
+let statusTimer = null;
+
 function renderFooter() {
   clear(el.footer);
   const me = store.me;
+  // Befristete Statusmeldung: zum Ablaufzeitpunkt ausblenden, auch ohne Neuladen
+  clearTimeout(statusTimer);
+  const statusLeft = me.status_until ? new Date(me.status_until).getTime() - Date.now() : null;
+  if (statusLeft !== null && statusLeft > 0 && statusLeft < 2147000000) statusTimer = setTimeout(renderFooter, statusLeft + 500);
+  const statusText = me.status_message && (statusLeft === null || statusLeft > 0) ? me.status_message : '';
   const presence = me.presence_pref === 'invisible' ? 'offline' : me.presence_pref === 'away' ? 'away' : store.online ? 'online' : 'offline';
   const btn = h('button', {
     class: 'flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1.5 text-left transition hover:bg-slate-100 dark:hover:bg-neutral-800', 'aria-haspopup': 'menu',
     onclick: (e) => profileMenu(e.currentTarget),
   }, userAvatar({ ...me, presence }, 'md', true),
-  h('span', { class: 'min-w-0' }, h('span', { class: 'block truncate text-sm font-medium' }, me.display_name), h('span', { class: 'block truncate text-xs text-slate-500 dark:text-neutral-400' }, me.status_message || (presence === 'online' ? 'Online' : presence === 'away' ? 'Abwesend' : 'Offline'))));
+  h('span', { class: 'min-w-0' }, h('span', { class: 'block truncate text-sm font-medium' }, me.display_name), h('span', { class: 'block truncate text-xs text-slate-500 dark:text-neutral-400' }, statusText || (presence === 'online' ? 'Online' : presence === 'away' ? 'Abwesend' : 'Offline'))));
   el.footer.append(btn, h('button', { class: 'btn-icon', 'aria-label': 'Einstellungen', title: 'Einstellungen', onclick: () => settingsDialog() }, icon('cog')));
 }
 
@@ -108,6 +117,7 @@ function profileMenu(anchor) {
   };
   menu(anchor, [
     { label: 'Mein Profil bearbeiten', icon: 'user', onClick: () => settingsDialog('profile') },
+    { label: 'Gemerkt und Erinnerungen', icon: 'bookmarks', onClick: () => savedDialog() },
     { divider: true },
     { label: 'Automatisch', icon: 'circle', checked: store.me.presence_pref === 'auto', onClick: () => setPresence('auto') },
     { label: 'Abwesend', icon: 'time', checked: store.me.presence_pref === 'away', onClick: () => setPresence('away') },
@@ -145,7 +155,7 @@ function convItem(c) {
   const active = store.activeId === c.id;
   const unread = c.unread > 0;
   const badge = c.unread > 0
-    ? h('span', { class: `inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-5 text-white ${c.muted ? 'bg-slate-400 dark:bg-neutral-600' : 'bg-accent'}`, 'aria-label': `${c.unread} ungelesen` }, c.unread > 99 ? '99+' : String(c.unread))
+    ? h('span', { class: `inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-5 text-white ${isMuted(c) ? 'bg-slate-400 dark:bg-neutral-600' : 'bg-accent'}`, 'aria-label': `${c.unread} ungelesen` }, c.unread > 99 ? '99+' : String(c.unread))
     : null;
   const item = h('a', {
     href: `?c=${c.id}`, dataset: { cid: c.id },
@@ -158,12 +168,12 @@ function convItem(c) {
   h('div', { class: 'min-w-0 flex-1' },
     h('div', { class: 'flex items-baseline justify-between gap-2' },
       h('span', { class: `truncate text-sm ${unread ? 'font-semibold' : 'font-medium'}` }, c.name),
-      h('span', { class: `shrink-0 text-[11px] ${unread && !c.muted ? 'font-semibold text-accent' : 'text-slate-400'}` }, c.last_message ? listTime(c.last_message_at) : '')),
+      h('span', { class: `shrink-0 text-[11px] ${unread && !isMuted(c) ? 'font-semibold text-accent' : 'text-slate-400'}` }, c.last_message ? listTime(c.last_message_at) : '')),
     h('div', { class: 'mt-0.5 flex items-center justify-between gap-2' },
       h('span', { class: `truncate text-[13px] ${unread ? 'text-slate-800 dark:text-neutral-200' : 'text-slate-500 dark:text-neutral-400'}` }, preview(c)),
       h('span', { class: 'flex shrink-0 items-center gap-1 text-slate-400' },
         c.unread_mentions > 0 ? h('span', { class: 'flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-amber-950', title: 'Du wurdest erwähnt', 'aria-label': 'Erwähnung' }, icon('at', 'text-xs')) : null,
-        c.muted ? icon('bell-off', 'text-sm') : null,
+        isMuted(c) ? h('span', { title: `Stumm ${mutedSuffix(c)}`.trim(), class: 'inline-flex' }, icon('bell-off', 'text-sm')) : null,
         c.pinned ? icon('pin', 'text-sm') : null,
         badge))));
   longPress(item, (pt) => convMenu(c, pt));

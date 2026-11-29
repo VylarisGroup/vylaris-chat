@@ -13,7 +13,7 @@ def wait_text(pg, sel, text, t=15):
         pg.wait_for_timeout(300)
     return False
 with sync_playwright() as p:
-    br = p.chromium.launch(executable_path='/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args=['--headless=new', '--no-sandbox'])
+    br = p.chromium.launch(executable_path=__import__('glob').glob('/opt/pw-browsers/chromium-*/chrome-linux*/chrome')[-1], args=['--headless=new', '--no-sandbox'])
     ctx = br.new_context(viewport={'width': 1400, 'height': 900}); pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(B + '/login'); pg.fill('input[name=email]', 'bob@muster.ch'); pg.fill('input[name=password]', 'Bob-Passwort-2026!'); pg.click('button[type=submit]'); pg.wait_for_url(B + '/'); pg.wait_for_selector('#sidebar')
     # Notizen

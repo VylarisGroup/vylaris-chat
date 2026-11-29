@@ -24,6 +24,25 @@ function iso(?string $dt): ?string
     return gmdate('Y-m-d\TH:i:s\Z', strtotime($dt . ' UTC'));
 }
 
+/**
+ * Zeitpunkt in der Zukunft (ISO-8601 vom Client) als UTC-Datenbankzeit.
+ * Antwortet mit 422, wenn die Angabe ungültig ist oder ausserhalb von [jetzt + $minSeconds, jetzt + $maxDays] liegt.
+ */
+function parse_future(string $iso, int $minSeconds = 30, int $maxDays = 366): string
+{
+    $ts = trim($iso) !== '' ? strtotime($iso) : false;
+    if ($ts === false) {
+        throw new \App\Core\HttpException(422, 'Ungültiger Zeitpunkt.');
+    }
+    if ($ts < time() + $minSeconds) {
+        throw new \App\Core\HttpException(422, 'Der Zeitpunkt muss in der Zukunft liegen.');
+    }
+    if ($ts > time() + $maxDays * 86400) {
+        throw new \App\Core\HttpException(422, "Der Zeitpunkt darf höchstens $maxDays Tage in der Zukunft liegen.");
+    }
+    return gmdate('Y-m-d H:i:s', $ts);
+}
+
 /** Pfad im Speicherverzeichnis. */
 function storage_path(string $sub = ''): string
 {

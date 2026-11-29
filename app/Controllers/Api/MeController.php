@@ -29,7 +29,8 @@ final class MeController extends Controller
             'email' => $u['email'],
             'username' => $u['username'],
             'display_name' => $u['display_name'],
-            'status_message' => $u['status_message'],
+            'status_message' => User::statusActive($u) ? $u['status_message'] : '',
+            'status_until' => User::statusActive($u) ? iso($u['status_until'] ?? null) : null,
             'role' => $u['role'],
             'presence_pref' => $u['presence_pref'],
             'restricted' => !empty($u['processing_restricted_at']),
@@ -81,8 +82,12 @@ final class MeController extends Controller
             $params[] = $name;
         }
         if ($r->input('status_message') !== null) {
+            $status = trim(str_replace("\n", ' ', $r->str('status_message', '', 140)));
             $sets[] = 'status_message = ?';
-            $params[] = trim(str_replace("\n", ' ', $r->str('status_message', '', 140)));
+            $params[] = $status;
+            // Optional befristet («status_until», ISO-8601); eine leere Meldung hat nie ein Ablaufdatum
+            $sets[] = 'status_until = ?';
+            $params[] = $status !== '' && $r->str('status_until') !== '' ? parse_future($r->str('status_until', '', 40), 60, 366) : null;
         }
         if ($r->input('presence_pref') !== null) {
             $pref = $r->str('presence_pref');

@@ -133,7 +133,19 @@ final class ConversationController extends Controller
                 $prefs[$k] = $r->bool($k);
             }
         }
+        if (!empty($prefs['muted']) && $r->str('mute_until') !== '') {
+            $prefs['mute_until'] = parse_future($r->str('mute_until', '', 40), 60, 366);
+        }
         Chat::setPrefs($id, $uid, $prefs);
+        return $this->json(['conversation' => Chat::listFor($uid, [$id])[0] ?? null]);
+    }
+
+    /** «Als ungelesen markieren»: ganze Unterhaltung (letzte fremde Nachricht) oder ab einer bestimmten Nachricht. */
+    public function unread(Request $r): Response
+    {
+        $uid = (int) $this->user()['id'];
+        $id = $this->id($r);
+        Messages::markUnread($id, $uid, $r->input('message_id') !== null ? $r->int('message_id') : null);
         return $this->json(['conversation' => Chat::listFor($uid, [$id])[0] ?? null]);
     }
 

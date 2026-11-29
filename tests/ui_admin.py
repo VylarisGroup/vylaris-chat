@@ -8,7 +8,7 @@ def login(ctx):
     pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(B + '/login'); pg.fill('input[name=email]', 'anna@muster.ch'); pg.fill('input[name=password]', 'Sehr-sicher-2026!'); pg.click('button[type=submit]'); pg.wait_for_url(B + '/'); return pg
 with sync_playwright() as p:
-    br = p.chromium.launch(executable_path='/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args=['--headless=new', '--no-sandbox'])
+    br = p.chromium.launch(executable_path=__import__('glob').glob('/opt/pw-browsers/chromium-*/chrome-linux*/chrome')[-1], args=['--headless=new', '--no-sandbox'])
     # Desktop, frischer Browser (keine gespeicherten Menüzustände)
     ctx = br.new_context(viewport={'width': 1400, 'height': 900}); pg = login(ctx)
     pg.goto(B + '/admin'); pg.wait_for_selector('nav[data-admin-nav]')

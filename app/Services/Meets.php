@@ -260,6 +260,7 @@ final class Meets
         if (!Settings::bool('meets_ring') || !Push::enabled()) {
             return;
         }
+        Chat::expireMutes();
         $meetingId = (int) Database::value('SELECT id FROM meetings WHERE message_id = ?', [$messageId]);
         $members = Database::all(
             'SELECT cm.user_id, cm.muted, u.last_visible_at, u.processing_restricted_at FROM conversation_members cm

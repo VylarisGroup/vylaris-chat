@@ -359,7 +359,19 @@ final class Chat
         }
     }
 
-    /** Persönliche Einstellungen: stummschalten, archivieren, anpinnen. */
+    /** Befristete Stummschaltungen, die abgelaufen sind, aufheben (läuft opportunistisch, wo Stummschaltungen gelesen werden). */
+    public static function expireMutes(): void
+    {
+        Database::exec(
+            'UPDATE conversation_members SET muted = 0, muted_until = NULL WHERE muted_until IS NOT NULL AND muted_until <= ?',
+            [now()]
+        );
+    }
+
+    /**
+     * Persönliche Einstellungen: stummschalten (optional bis zu einem Zeitpunkt «mute_until», UTC-Datenbankzeit), archivieren, anpinnen.
+     * @param array<string,mixed> $prefs
+     */
     public static function setPrefs(int $conversationId, int $userId, array $prefs): void
     {
         self::requireMember($conversationId, $userId);
@@ -373,6 +385,11 @@ final class Chat
                 $sets[] = "$key = ?";
                 $params[] = $prefs[$key] ? 1 : 0;
             }
+        }
+        if (array_key_exists('muted', $prefs)) {
+            // Ohne Zeitpunkt gilt die Stummschaltung unbefristet; beim Aufheben entfällt der Zeitpunkt
+            $sets[] = 'muted_until = ?';
+            $params[] = $prefs['muted'] && !empty($prefs['mute_until']) ? (string) $prefs['mute_until'] : null;
         }
         if (!$sets) {
             return;
@@ -394,6 +411,7 @@ final class Chat
         if ($onlyIds === null && $archived === null) {
             self::ensureNotes($userId);
         }
+        self::expireMutes();
         $where = 'm.user_id = ? AND m.left_at IS NULL';
         // Platzhalter-Reihenfolge: unread (Absender), mentions (Benutzer), dann WHERE
         $params = [$userId, $userId, $userId];
@@ -410,7 +428,7 @@ final class Chat
         }
         $rows = Database::all(
             "SELECT c.id, c.type, c.name, c.description, c.avatar_file, c.ai_context, c.last_message_id, c.last_message_at, c.created_at,
-                    m.role, m.muted, m.archived, m.pinned, m.last_read_message_id,
+                    m.role, m.muted, m.muted_until, m.archived, m.pinned, m.last_read_message_id,
                     (SELECT COUNT(*) FROM messages x WHERE x.conversation_id = c.id
                         AND x.id > GREATEST(m.last_read_message_id, m.visible_from_message_id)
                         AND x.sender_id IS NOT NULL AND x.sender_id <> ? AND x.deleted_at IS NULL AND x.kind <> 'system' AND x.thread_root_id IS NULL) AS unread,
@@ -499,6 +517,7 @@ final class Chat
                 'has_ai' => in_array($id, $aiConvs, true),
                 'role' => $r['role'],
                 'muted' => (bool) $r['muted'],
+                'muted_until' => iso($r['muted_until'] ?? null),
                 'archived' => (bool) $r['archived'],
                 'pinned' => (bool) $r['pinned'],
                 'unread' => (int) $r['unread'],

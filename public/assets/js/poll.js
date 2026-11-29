@@ -2,7 +2,7 @@
 
 import { api, ApiError } from './api.js';
 import { store } from './store.js';
-import { setTitle, url } from './util.js';
+import { setTitle, url, isMuted } from './util.js';
 import { toast } from './ui.js';
 import { applyRemoteDrafts } from './collab.js';
 import { applyPolledMessages, closeConversation, loadDetails, openConversation } from './chat.js';
@@ -185,7 +185,7 @@ function notifyIncoming(list) {
     const c = store.conv(m.conversation_id);
     if (!c) continue;
     const mentioned = (m.mentions || []).some((x) => x.id === store.me.id);
-    if (c.muted && !mentioned) continue;
+    if (isMuted(c) && !mentioned) continue;
     const watching = !document.hidden && document.hasFocus() && store.activeId === c.id;
     if (watching) continue;
     sound = true;

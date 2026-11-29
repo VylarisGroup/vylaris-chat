@@ -27,6 +27,7 @@ final class Notifications
         if (($msg['kind'] ?? '') === 'meeting') {
             return;
         }
+        Chat::expireMutes();
         $convId = (int) $msg['conversation_id'];
         $conv = Chat::conversation($convId);
         if (!$conv) {
@@ -122,6 +123,7 @@ final class Notifications
      */
     public static function forThreadReply(array $msg, array $sender, array $mentionedIds, int $rootId): void
     {
+        Chat::expireMutes();
         $convId = (int) $msg['conversation_id'];
         $conv = Chat::conversation($convId);
         $root = Database::one('SELECT id, sender_id FROM messages WHERE id = ?', [$rootId]);

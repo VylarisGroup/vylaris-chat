@@ -9,6 +9,7 @@ use App\Controllers\AdminPrivacyController;
 use App\Controllers\Api\PrivacyApiController;
 use App\Controllers\PrivacyController;
 use App\Controllers\Api\CollabController;
+use App\Controllers\Api\ComfortController;
 use App\Controllers\Api\ConversationController;
 use App\Controllers\Api\MeController;
 use App\Controllers\Api\MessageController;
@@ -128,7 +129,8 @@ return static function (Router $r): void {
     $r->add('PATCH', '/api/conversations/{id}/members/{uid}', [ConversationController::class, 'setRole'], $api);
     $r->add('POST', '/api/conversations/{id}/leave', [ConversationController::class, 'leave'], $api);
     $r->add('PATCH', '/api/conversations/{id}/prefs', [ConversationController::class, 'prefs'], $api);
-    $r->add('PUT', '/api/conversations/{id}/ai-context', [ConversationController::class, 'aiContext'], $api);
+    $r->add('POST', '/api/conversations/{id}/unread', [ConversationController::class, 'unread'], $api);
+$r->add('PUT', '/api/conversations/{id}/ai-context', [ConversationController::class, 'aiContext'], $api);
     $r->add('GET', '/api/conversations/{id}/messages', [ConversationController::class, 'messages'], $api);
     $r->add('POST', '/api/conversations/{id}/messages', [ConversationController::class, 'send'], $api);
     $r->add('POST', '/api/conversations/{id}/read', [ConversationController::class, 'read'], $api);
@@ -154,6 +156,12 @@ return static function (Router $r): void {
     $r->add('POST', '/api/messages/{id}/reactions', [MessageController::class, 'react'], $api);
     $r->add('POST', '/api/messages/{id}/forward', [MessageController::class, 'forward'], $api);
     $r->add('POST', '/api/messages/{id}/notes', [MessageController::class, 'saveNote'], $api);
+$r->add('GET', '/api/bookmarks', [ComfortController::class, 'bookmarks'], $api);
+$r->add('PUT', '/api/messages/{id}/bookmark', [ComfortController::class, 'bookmark'], $api);
+$r->add('DELETE', '/api/messages/{id}/bookmark', [ComfortController::class, 'unbookmark'], $api);
+$r->add('GET', '/api/reminders', [ComfortController::class, 'reminders'], $api);
+$r->add('PUT', '/api/messages/{id}/reminder', [ComfortController::class, 'remind'], $api);
+$r->add('DELETE', '/api/messages/{id}/reminder', [ComfortController::class, 'unremind'], $api);
     $r->add('POST', '/api/messages/{id}/report', [MessageController::class, 'report'], $api);
 
     // Administration

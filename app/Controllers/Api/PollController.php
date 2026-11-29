@@ -207,6 +207,9 @@ final class PollController extends Controller
         if (random_int(1, 40) === 1) {
             Deferred::add(static fn () => Retention::maybeRun());
         }
+        // Erinnerungen: eigene sofort, alle übrigen höchstens alle 30 Sekunden gesammelt (Push an Offline-Personen)
+        \App\Services\Reminders::fireFor($uid);
+        Deferred::add(static fn () => \App\Services\Reminders::sweep());
 
         return $this->json([
             'cursor' => $reset ? $cursor : $newCursor,

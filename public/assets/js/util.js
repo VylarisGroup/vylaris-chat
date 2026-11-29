@@ -208,6 +208,11 @@ export function presenceDot(presence, size = 'md') {
   return h('span', { class: `absolute -bottom-0.5 -right-0.5 ${DOTS[size]} rounded-full ${color} ring-2 ring-white dark:ring-neutral-900`, role: 'img', 'aria-label': label, title: label });
 }
 
+/** Ist die Unterhaltung gerade stumm? Befristete Stummschaltungen enden auch auf dem Gerät pünktlich. */
+export function isMuted(c) {
+  return !!c?.muted && (!c.muted_until || new Date(c.muted_until).getTime() > Date.now());
+}
+
 export const presenceLabel = (p) => (p === 'online' ? 'Online' : p === 'away' ? 'Abwesend' : 'Offline');
 
 export function setTitle(unread, company) {

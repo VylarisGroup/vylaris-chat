@@ -11,7 +11,7 @@ def login(ctx, email, pw):
     pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(B + '/login'); pg.fill('input[name=email]', email); pg.fill('input[name=password]', pw); pg.click('button[type=submit]'); pg.wait_for_url(B + '/'); pg.wait_for_selector('#sidebar'); return pg
 with sync_playwright() as p:
-    br = p.chromium.launch(executable_path='/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args=['--headless=new', '--no-sandbox'])
+    br = p.chromium.launch(executable_path=__import__('glob').glob('/opt/pw-browsers/chromium-*/chrome-linux*/chrome')[-1], args=['--headless=new', '--no-sandbox'])
     ctx = br.new_context(viewport={'width': 390, 'height': 780}, has_touch=True, is_mobile=True, device_scale_factor=2)
     a = login(ctx, 'anna@muster.ch', 'Sehr-sicher-2026!')
     chk('Touch: hover-Abfrage «none»', a.evaluate("matchMedia('(hover: none)').matches"))
@@ -44,7 +44,7 @@ with sync_playwright() as p:
     chk('Danach kein verwaister Chat-Eintrag (App bleibt auf der Liste oder verlässt sie)', 'about:blank' in a.url or a.locator('#conversation-list').is_visible())
     br.close()
     # Langes Drücken auf eine Unterhaltung
-    br = p.chromium.launch(executable_path='/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args=['--headless=new', '--no-sandbox'])
+    br = p.chromium.launch(executable_path=__import__('glob').glob('/opt/pw-browsers/chromium-*/chrome-linux*/chrome')[-1], args=['--headless=new', '--no-sandbox'])
     ctx = br.new_context(viewport={'width': 390, 'height': 780}, has_touch=True, is_mobile=True)
     a = login(ctx, 'anna@muster.ch', 'Sehr-sicher-2026!')
     a.evaluate("""() => { const el = [...document.querySelectorAll('#conversation-list [data-cid]')].find((x) => !/Notizen/.test(x.innerText)); const r = el.getBoundingClientRect();
@@ -54,7 +54,7 @@ with sync_playwright() as p:
     chk('Langes Drücken öffnet das Unterhaltungsmenü', a.locator('[role=menu]').count() >= 1)
     br.close()
     # Desktop bleibt unverändert: Hover zeigt die Optionen, Feld 14 px
-    br = p.chromium.launch(executable_path='/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args=['--headless=new', '--no-sandbox'])
+    br = p.chromium.launch(executable_path=__import__('glob').glob('/opt/pw-browsers/chromium-*/chrome-linux*/chrome')[-1], args=['--headless=new', '--no-sandbox'])
     d = login(br.new_context(viewport={'width': 1400, 'height': 900}), 'anna@muster.ch', 'Sehr-sicher-2026!')
     r = d.locator('#conversation-list [data-cid]').first; r.hover(); d.wait_for_timeout(200)
     chk('Desktop: Hover zeigt Optionen weiterhin', r.locator('button[aria-label^="Optionen"]').is_visible())

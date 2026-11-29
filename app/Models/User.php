@@ -102,7 +102,7 @@ final class User
             'username' => $u['username'],
             'display_name' => $u['display_name'],
             'email' => $u['email'],
-            'status_message' => $u['status_message'],
+            'status_message' => self::statusActive($u) ? $u['status_message'] : '',
             'bot' => !empty($u['is_bot']),
             'has_avatar' => !empty($u['avatar_file']),
             'avatar_v' => !empty($u['avatar_file']) ? substr(md5($u['avatar_file']), 0, 8) : null,
@@ -114,8 +114,15 @@ final class User
         ];
     }
 
+    /** Gilt die Statusmeldung noch? Befristete Meldungen verschwinden von selbst zum eingestellten Zeitpunkt. */
+    public static function statusActive(array $u): bool
+    {
+        $until = $u['status_until'] ?? null;
+        return $until === null || $until === '' || strtotime((string) $until . ' UTC') > time();
+    }
+
     /** Selects für publicView. */
-    public const PUBLIC_COLUMNS = 'u.id, u.username, u.display_name, u.email, u.status_message, u.avatar_file, u.presence_pref, u.last_seen_at, u.last_active_at, u.is_active, u.role, u.is_bot, COALESCE(s.show_last_seen, 1) AS show_last_seen';
+    public const PUBLIC_COLUMNS = 'u.id, u.username, u.display_name, u.email, u.status_message, u.status_until, u.avatar_file, u.presence_pref, u.last_seen_at, u.last_active_at, u.is_active, u.role, u.is_bot, COALESCE(s.show_last_seen, 1) AS show_last_seen';
 
     public static function directory(string $q, int $limit = 30, ?int $excludeId = null): array
     {

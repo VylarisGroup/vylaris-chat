@@ -5,6 +5,7 @@ import { store } from './store.js';
 import { h, icon, clear, userAvatar, convAvatar, humanSize, relativeSeen, presenceLabel, url, debounce, listTime, state } from './util.js';
 import { toast, modal, openPopover, closeMenu } from './ui.js';
 import { calendarFeedSection } from './collab.js';
+import { whenLabel } from './comfort.js';
 import { pushAvailable, pushEnabledHere, enablePush, disablePush, pushHint } from './push.js';
 
 // ------------------------------------------------------------ Formular-Helfer
@@ -392,6 +393,35 @@ function profileTab(pane) {
   renderAvatar();
   const name = h('input', { class: 'input', value: me.display_name, maxlength: '80', autocomplete: 'name' });
   const status = h('input', { class: 'input', value: me.status_message || '', maxlength: '140', placeholder: 'z. B. In einem Meeting bis 14 Uhr' });
+  const statusActive = !!me.status_message && !!me.status_until && new Date(me.status_until).getTime() > Date.now() + 90000;
+  const untilOptions = [
+    ...(statusActive ? [['keep', `Unverändert (bis ${whenLabel(me.status_until)})`]] : []),
+    ['', 'Nicht automatisch löschen'], ['30m', 'Nach 30 Minuten löschen'], ['1h', 'Nach 1 Stunde löschen'], ['4h', 'Nach 4 Stunden löschen'],
+    ['today', 'Zum Tagesende löschen'], ['week', 'Nach 7 Tagen löschen'],
+  ];
+  const until = h('select', { class: 'input', 'aria-label': 'Statusmeldung automatisch löschen' },
+    ...untilOptions.map(([v, l]) => h('option', { value: v, selected: v === (statusActive ? 'keep' : '') }, l)));
+  const presets = [
+    ['In Besprechung', 'calendar-event', '1h'], ['Mittagspause', 'restaurant', '1h'], ['Unterwegs', 'car', '4h'],
+    ['Im Homeoffice', 'home', 'today'], ['Krank', 'plus-medical', 'today'], ['Im Urlaub', 'sun', 'week'], ['Nicht stören', 'bell-off', '1h'],
+  ];
+  const presetRow = h('div', { class: 'mb-3 flex flex-wrap gap-1.5', role: 'group', 'aria-label': 'Schnellauswahl für die Statusmeldung' },
+    ...presets.map(([label, ic, dur]) => h('button', {
+      type: 'button', class: 'inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-1 text-xs font-medium transition hover:bg-slate-100 dark:border-neutral-700 dark:hover:bg-neutral-800',
+      onclick: () => { status.value = label; until.value = dur; status.focus(); },
+    }, icon(ic, 'text-sm'), label)));
+  const statusUntil = () => {
+    const v = until.value;
+    if (!status.value.trim() || v === '') return '';
+    if (v === 'keep') return me.status_until || '';
+    const d = new Date();
+    if (v === '30m') d.setMinutes(d.getMinutes() + 30);
+    else if (v === '1h') d.setHours(d.getHours() + 1);
+    else if (v === '4h') d.setHours(d.getHours() + 4);
+    else if (v === 'week') d.setDate(d.getDate() + 7);
+    else { d.setHours(24, 0, 0, 0); if (d.getTime() < Date.now() + 5 * 60000) d.setDate(d.getDate() + 1); }
+    return new Date(d).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  };
   const pres = h('select', { class: 'input' },
     ...[['auto', 'Automatisch (online, wenn aktiv)'], ['away', 'Abwesend'], ['invisible', 'Unsichtbar (erscheint offline)']].map(([v, l]) => h('option', { value: v, selected: me.presence_pref === v }, l)));
   const save = h('button', { class: 'btn btn-primary', type: 'button' }, 'Speichern');
@@ -399,7 +429,7 @@ function profileTab(pane) {
     err.hide();
     busy(save, true, 'Wird gespeichert …');
     try {
-      const res = await api.patch('/api/me', { display_name: name.value.trim(), status_message: status.value.trim(), presence_pref: pres.value });
+      const res = await api.patch('/api/me', { display_name: name.value.trim(), status_message: status.value.trim(), status_until: statusUntil(), presence_pref: pres.value });
       store.me = { ...store.me, ...res.me };
       store.emit('me-changed');
       toast('Profil gespeichert.', 'success', 2500);
@@ -408,7 +438,8 @@ function profileTab(pane) {
   pane.append(err.el, avatarHost,
     field('Anzeigename', name),
     h('div', { class: 'mb-4 text-sm text-slate-500 dark:text-neutral-400' }, `Benutzername: @${me.username} · E-Mail: ${me.email}`),
-    field('Statusnachricht', status), field('Präsenz', pres), save);
+    h('p', { class: 'label' }, 'Schnellauswahl für den Status'), presetRow,
+    field('Statusnachricht', status), field('Statusmeldung löschen', until, 'Die Meldung verschwindet danach von selbst.'), field('Präsenz', pres), save);
 }
 
 function notificationsTab(pane) {
@@ -726,7 +757,7 @@ export async function notificationsPanel(anchor) {
   const box = h('div', { class: 'w-[22rem] max-w-[calc(100vw-1rem)]' },
     h('div', { class: 'flex items-center justify-between border-b border-slate-200 px-4 py-2.5 dark:border-neutral-700' }, h('h2', { class: 'text-sm font-semibold' }, 'Benachrichtigungen'), markAll), list);
   openPopover(anchor, box, { align: 'left' });
-  const typeIcon = { mention: 'at', invite: 'user-plus', added: 'group', message: 'message-rounded' };
+  const typeIcon = { mention: 'at', invite: 'user-plus', added: 'group', message: 'message-rounded', reminder: 'alarm' };
   try {
     const res = await api.get('/api/notifications');
     store.notificationsUnread = res.unread;

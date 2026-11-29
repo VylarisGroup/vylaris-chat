@@ -2,7 +2,8 @@
 
 import { api } from './api.js';
 import { store } from './store.js';
-import { h, icon, clear, userAvatar, convAvatar, humanSize, url, relativeSeen, presenceLabel, fullDate } from './util.js';
+import { h, icon, clear, userAvatar, convAvatar, humanSize, url, relativeSeen, presenceLabel, fullDate, isMuted } from './util.js';
+import { muteMenu, mutedSuffix } from './comfort.js';
 import { toast, modal, confirmDialog, menu, skeletonList } from './ui.js';
 import { loadDetails, setPref, closeConversation } from './chat.js';
 import { field, userPicker, profileDialog, lightbox } from './dialogs.js';
@@ -53,7 +54,7 @@ function render() {
     !isGroup && other?.status_message ? h('p', { class: 'mt-3 rounded-xl bg-slate-100 px-3 py-2 text-sm dark:bg-neutral-800' }, other.status_message) : null,
     h('div', { class: 'mt-4 flex flex-wrap justify-center gap-2' },
       h('button', { class: 'btn btn-secondary btn-sm', onclick: () => store.emit('search-in', c.id) }, icon('search', 'text-base'), 'Suchen'),
-      c.type === 'notes' ? null : h('button', { class: 'btn btn-secondary btn-sm', 'aria-pressed': String(c.muted), onclick: () => setPref(c, { muted: !c.muted }) }, icon(c.muted ? 'bell' : 'bell-off', 'text-base'), c.muted ? 'Ton an' : 'Stumm'),
+      c.type === 'notes' ? null : h('button', { class: 'btn btn-secondary btn-sm', 'aria-pressed': String(isMuted(c)), title: isMuted(c) ? `Stumm ${mutedSuffix(c)}`.trim() : 'Stummschalten', onclick: (e) => (isMuted(c) ? setPref(c, { muted: false }) : muteMenu(c, e.currentTarget, setPref)) }, icon(isMuted(c) ? 'bell' : 'bell-off', 'text-base'), isMuted(c) ? (c.muted_until ? `Stumm ${mutedSuffix(c)}` : 'Ton an') : 'Stumm'),
       c.type === 'notes' ? null : h('button', { class: 'btn btn-secondary btn-sm', 'aria-pressed': String(c.pinned), onclick: () => setPref(c, { pinned: !c.pinned }) }, icon('pin', 'text-base'), c.pinned ? 'Losgelöst' : 'Anpinnen'),
       c.type === 'notes' ? null : h('button', { class: 'btn btn-secondary btn-sm', onclick: () => setPref(c, { archived: !c.archived }) }, icon('archive', 'text-base'), c.archived ? 'Wiederherstellen' : 'Archivieren'),
       canMod ? h('button', { class: 'btn btn-secondary btn-sm', onclick: () => editGroupDialog(c, d) }, icon('edit', 'text-base'), 'Bearbeiten') : null),

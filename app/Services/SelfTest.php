@@ -420,6 +420,29 @@ final class SelfTest
                 self::ok(str_contains($src, "['Funktionen'"), 'Gruppe «Funktionen» fehlt');
                 return count($keys) . ' Menüeinträge';
             },
+            'Komfortfunktionen: Routen, Tabellen und Zeitprüfung vorhanden' => static function () use ($router) {
+                $have = [];
+                foreach ($router()->all() as $r) {
+                    $have[$r['method'] . ' ' . ($r['pattern'] ?? $r['regex'])] = true;
+                }
+                $src = (string) file_get_contents(ROOT_PATH . '/app/routes.php');
+                foreach (['/api/bookmarks', '/api/messages/{id}/bookmark', '/api/reminders', '/api/messages/{id}/reminder', '/api/conversations/{id}/unread'] as $path) {
+                    self::ok(str_contains($src, "'" . $path . "'"), 'Route fehlt: ' . $path);
+                }
+                foreach (['message_bookmarks', 'message_reminders'] as $t) {
+                    self::ok((int) Database::value('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?', [$t]) === 1, 'Tabelle fehlt: ' . $t);
+                }
+                foreach (['2000-01-01T00:00:00Z', 'nonsense'] as $bad) {
+                    $rejected = false;
+                    try {
+                        parse_future($bad);
+                    } catch (\Throwable) {
+                        $rejected = true;
+                    }
+                    self::ok($rejected, 'Ungültige oder vergangene Zeit muss abgelehnt werden: ' . $bad);
+                }
+                return 'ok';
+            },
             'Alle Routen verweisen auf vorhandene Methoden' => static function () use ($router) {
                 $routes = $router()->all();
                 foreach ($routes as $r) {

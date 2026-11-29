@@ -1,5 +1,7 @@
 // Zentraler Zustand mit einfachem Ereignissystem.
 
+import { isMuted } from './util.js';
+
 const listeners = new Map();
 
 export const store = {
@@ -53,7 +55,7 @@ export const store = {
   totalUnread() {
     let n = 0;
     for (const c of this.conversations.values()) {
-      if (c.muted || c.archived) n += c.unread_mentions > 0 ? c.unread_mentions : 0;
+      if (isMuted(c) || c.archived) n += c.unread_mentions > 0 ? c.unread_mentions : 0;
       else n += c.unread;
     }
     return n;

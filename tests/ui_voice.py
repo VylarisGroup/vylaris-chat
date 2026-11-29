@@ -15,7 +15,7 @@ def open_chat(pg, name):
     # Einzelchat Anna/Bob eindeutig über die Kennung (Gruppen anderer Tests erwähnen dieselben Namen)
     pg.locator('#sidebar [data-cid="' + DIRECT + '"]' if name in ('Anna', 'Bob') else '#sidebar [data-cid]', has_text=None if name in ('Anna', 'Bob') else name).first.click(); pg.wait_for_selector('#composer-input')
 with sync_playwright() as p:
-    br = p.chromium.launch(executable_path='/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args=['--headless=new', '--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'])
+    br = p.chromium.launch(executable_path=__import__('glob').glob('/opt/pw-browsers/chromium-*/chrome-linux*/chrome')[-1], args=['--headless=new', '--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'])
     cb = br.new_context(viewport={'width': 1400, 'height': 900}, permissions=['microphone']); ca = br.new_context(viewport={'width': 1400, 'height': 900})
     b = login(cb, 'bob@muster.ch', 'Bob-Passwort-2026!'); a = login(ca, 'anna@muster.ch', 'Sehr-sicher-2026!')
     open_chat(b, 'Anna'); open_chat(a, 'Bob')

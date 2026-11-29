@@ -15,7 +15,7 @@ errs = []
 def opengrp(pg):
     pg.locator('#sidebar [role=tab]', has_text='Gruppen').first.click(); pg.wait_for_timeout(300); pg.locator(f'#sidebar >> text={name}').first.click()
 with sync_playwright() as p:
-    br = p.chromium.launch(executable_path='/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args=['--headless=new', '--no-sandbox'])
+    br = p.chromium.launch(executable_path=__import__('glob').glob('/opt/pw-browsers/chromium-*/chrome-linux*/chrome')[-1], args=['--headless=new', '--no-sandbox'])
     ca = br.new_context(viewport={'width': 1400, 'height': 900}); ca2 = br.new_context(viewport={'width': 1400, 'height': 900}); cb = br.new_context(viewport={'width': 1400, 'height': 900})
     a = login(ca, 'anna@muster.ch', 'Sehr-sicher-2026!')
     # Gruppe über die API anlegen (UI dafür existiert bereits)

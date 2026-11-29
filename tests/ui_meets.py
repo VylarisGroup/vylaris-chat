@@ -20,7 +20,7 @@ def wait_text(pg, sel, text, t=15):
 def opengrp(pg):
     pg.locator('#sidebar [role=tab]', has_text='Gruppen').first.click(); pg.wait_for_timeout(300); pg.locator(f'#sidebar >> text={name}').first.click(); pg.wait_for_selector('#composer-input')
 with sync_playwright() as p:
-    br = p.chromium.launch(executable_path='/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args=['--headless=new', '--no-sandbox'])
+    br = p.chromium.launch(executable_path=__import__('glob').glob('/opt/pw-browsers/chromium-*/chrome-linux*/chrome')[-1], args=['--headless=new', '--no-sandbox'])
     ca = br.new_context(viewport={'width': 1400, 'height': 900}); cb = br.new_context(viewport={'width': 1400, 'height': 900})
     a = login(ca, 'anna@muster.ch', 'Sehr-sicher-2026!'); b = login(cb, 'bob@muster.ch', 'Bob-Passwort-2026!')
     r = a.evaluate("""async (name) => { const b = await (await fetch('/api/bootstrap')).json(); const bob = (await (await fetch('/api/users?q=bob')).json()); const u = (bob.users||[]).find(x=>/bob/i.test(x.username||x.display_name)); const res = await fetch('/api/conversations/group', {method:'POST', headers:{'X-CSRF-Token': b.csrf,'Content-Type':'application/json'}, body: JSON.stringify({name, member_ids:[u.id]})}); return res.status; }""", name)

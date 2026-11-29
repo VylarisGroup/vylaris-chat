@@ -145,7 +145,8 @@ final class Privacy
             'e_mail' => $u['email'],
             'benutzername' => $u['username'],
             'anzeigename' => $u['display_name'],
-            'statusnachricht' => $u['status_message'],
+            'statusnachricht' => \App\Models\User::statusActive($u) ? $u['status_message'] : '',
+            'statusnachricht_gueltig_bis' => \App\Models\User::statusActive($u) ? iso($u['status_until'] ?? null) : null,
             'rolle' => $u['role'],
             'profilbild_vorhanden' => !empty($u['avatar_file']),
             'konto_aktiv' => (bool) $u['is_active'],
@@ -168,7 +169,7 @@ final class Privacy
         $sessions = Database::all('SELECT ip, user_agent, created_at, last_activity_at, revoked_at FROM user_sessions WHERE user_id = ? ORDER BY id DESC LIMIT 500', [$userId]);
 
         $memberships = Database::all(
-            "SELECT c.id AS conversation_id, c.type, c.name, m.role, m.muted, m.archived, m.pinned, m.joined_at, m.left_at,
+            "SELECT c.id AS conversation_id, c.type, c.name, m.role, m.muted, m.muted_until, m.archived, m.pinned, m.joined_at, m.left_at,
                     (SELECT u2.display_name FROM conversation_members m2 JOIN users u2 ON u2.id = m2.user_id
                       WHERE m2.conversation_id = c.id AND m2.user_id <> m.user_id LIMIT 1) AS partner
              FROM conversation_members m JOIN conversations c ON c.id = m.conversation_id
@@ -193,6 +194,8 @@ final class Privacy
         $receipts = Database::value('SELECT COUNT(*) FROM message_receipts WHERE user_id = ?', [$userId]);
         $mentions = Database::value('SELECT COUNT(*) FROM message_mentions WHERE user_id = ?', [$userId]);
         $reports = Database::all('SELECT message_id, ' . ($full ? 'reason, ' : '') . 'status, created_at FROM message_reports WHERE reporter_id = ? ORDER BY id ASC LIMIT 5000', [$userId]);
+        $bookmarks = Database::all('SELECT message_id, conversation_id, created_at FROM message_bookmarks WHERE user_id = ? ORDER BY created_at DESC LIMIT 1000', [$userId]);
+        $reminders = Database::all('SELECT message_id, conversation_id, remind_at, fired_at, created_at FROM message_reminders WHERE user_id = ? ORDER BY remind_at DESC LIMIT 1000', [$userId]);
         $notifications = Database::all('SELECT type, text, read_at, created_at FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 1000', [$userId]);
         $audit = Database::all(
             "SELECT action, target_type, target_id, details, ip, user_agent, created_at FROM audit_logs
@@ -226,6 +229,8 @@ final class Privacy
             'umfrage_stimmen' => $votes,
             'terminantworten' => $rsvps,
             'meldungen_von_ihnen' => $reports,
+            'gemerkte_nachrichten' => $bookmarks,
+            'erinnerungen' => $reminders,
             'benachrichtigungen' => $notifications,
             'protokolleintraege' => $audit,
             'datenschutzanfragen' => $requests,

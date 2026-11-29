@@ -1,5 +1,14 @@
 # Änderungen
 
+## 2.1.0 – Komfortfunktionen
+
+* **Merken:** Im Nachrichtenmenü gibt es «Merken». Gemerkte Nachrichten tragen ein Lesezeichen-Symbol (nur für dich sichtbar) und sind über das Lesezeichen in der Seitenleiste gesammelt abrufbar, mit Sprung zur Nachricht und Entfernen.
+* **Erinnere mich:** Zu jeder Nachricht lässt sich eine Erinnerung setzen (in 30 Minuten, 3 Stunden, morgen, Montag oder eigener Zeitpunkt). Zur Fälligkeit erscheint eine Benachrichtigung mit Glockenzähler und, wenn eingerichtet, ein Push. Erinnerungen lassen sich ändern und entfernen und werden nach Fälligkeit automatisch aufgeräumt.
+* **Stummschalten mit Dauer:** Unterhaltungen lassen sich für 1 Stunde, 8 Stunden, 1 Woche oder unbefristet stummschalten. Danach wird die Stummschaltung automatisch aufgehoben.
+* **Als ungelesen markieren:** Eine Unterhaltung oder alles ab einer bestimmten Nachricht lässt sich wieder als ungelesen markieren. Beim erneuten Öffnen steht die Linie «Ungelesene Nachrichten» an der richtigen Stelle. Lesebestätigungen der anderen Person bleiben unberührt.
+* **Status mit Ablaufzeit:** Die Statusmeldung bietet Schnellauswahlen (z. B. «In Besprechung») und eine Löschzeit (30 Minuten, 1 Stunde, heute, 1 Woche oder nie). Abgelaufene Status verschwinden automatisch, auch beim Gegenüber.
+* Datenbank-Migration 013 (automatisch beim Update). Der Datenexport enthält gemerkte Nachrichten und Erinnerungen.
+
 ## 2.0.0 – Aufräumen
 
 * Interne Bereinigung; keine sichtbaren Änderungen im Alltag.

@@ -175,6 +175,10 @@ final class Messages
         $eventViews = Calendar::views(array_values(array_filter($rows, fn ($r) => $r['kind'] === 'event' && $r['deleted_at'] === null)), $viewerId);
         $meetingViews = Meets::views(array_values(array_filter($rows, fn ($r) => $r['kind'] === 'meeting' && $r['deleted_at'] === null)), $viewerId);
 
+        // Persönliche Markierungen: gemerkt und Erinnerung
+        $bookmarked = Bookmarks::flags($viewerId, $ids);
+        $reminders = Reminders::flags($viewerId, $ids);
+
         // Lesestatus nur für eigene Nachrichten
         $ownIds = array_values(array_map(fn ($r) => (int) $r['id'], array_filter($rows, fn ($r) => (int) $r['sender_id'] === $viewerId && $r['kind'] !== 'system' && $r['deleted_at'] === null)));
         $receipts = [];
@@ -253,6 +257,8 @@ final class Messages
                 'read_count' => $readCount,
                 'recipient_count' => $total,
                 'client_uid' => $own ? $r['client_uid'] : null,
+                'bookmarked' => isset($bookmarked[$id]),
+                'reminder_at' => $reminders[$id] ?? null,
             ];
         }
         return $out;
@@ -426,6 +432,7 @@ final class Messages
                 Database::exec('UPDATE conversations SET last_message_id = ?, last_message_at = ?, updated_at = ? WHERE id = ?', [$id, now(), now(), $conversationId]);
                 Database::exec('UPDATE conversation_members SET last_read_message_id = ?, archived = 0 WHERE conversation_id = ? AND user_id = ?', [$id, $conversationId, $uid]);
                 // Archivierte Unterhaltungen anderer Mitglieder tauchen bei neuen Nachrichten wieder auf, ausser sie sind stummgeschaltet
+                Chat::expireMutes();
                 Database::exec('UPDATE conversation_members SET archived = 0 WHERE conversation_id = ? AND muted = 0 AND left_at IS NULL', [$conversationId]);
             }
             Database::exec('DELETE FROM typing_state WHERE conversation_id = ? AND user_id = ?', [$conversationId, $uid]);
@@ -692,6 +699,30 @@ final class Messages
             Events::push('conversation.prefs', $conversationId, null, $userId);
         }
         return ['last_read_message_id' => max($upTo, $current)];
+    }
+
+    /**
+     * Unterhaltung als ungelesen markieren: ab $fromMessageId (inklusive) oder, ohne Angabe, die letzte Nachricht einer anderen Person.
+     * Setzt nur die persönliche Lesemarke zurück; der Lesestatus beim Absender («gelesen») bleibt unverändert.
+     */
+    public static function markUnread(int $conversationId, int $userId, ?int $fromMessageId): void
+    {
+        $member = Chat::requireMember($conversationId, $userId);
+        $visibleFrom = (int) $member['visible_from_message_id'];
+        $cond = "conversation_id = ? AND id > ? AND sender_id IS NOT NULL AND sender_id <> ? AND kind <> 'system' AND deleted_at IS NULL AND thread_root_id IS NULL";
+        if ($fromMessageId !== null) {
+            $target = Database::one("SELECT id FROM messages WHERE id = ? AND $cond", [$fromMessageId, $conversationId, $visibleFrom, $userId]);
+        } else {
+            $target = Database::one("SELECT id FROM messages WHERE $cond ORDER BY id DESC LIMIT 1", [$conversationId, $visibleFrom, $userId]);
+        }
+        if (!$target) {
+            throw new HttpException(422, $fromMessageId !== null
+                ? 'Ab dieser Nachricht lässt sich nichts als ungelesen markieren.'
+                : 'Es gibt keine Nachricht von anderen, die sich als ungelesen markieren liesse.');
+        }
+        $mark = max($visibleFrom, (int) $target['id'] - 1);
+        Database::exec('UPDATE conversation_members SET last_read_message_id = ? WHERE id = ?', [$mark, $member['id']]);
+        Events::push('conversation.prefs', $conversationId, null, $userId);
     }
 
     public static function typing(int $conversationId, int $userId): void

@@ -5,12 +5,13 @@ import { store } from './store.js';
 import { renderRich, firstLink, linkCard } from './richtext.js';
 import {
   h, icon, clear, userAvatar, convAvatar, timeOf, fullDate, dayLabel, dayKey, humanSize, uuid, throttle,
-  presenceLabel, relativeSeen, copyText, url,
+  presenceLabel, relativeSeen, copyText, url, isMuted,
 } from './util.js';
 import { toast, confirmDialog, menu, emojiPicker, closeMenu, skeletonMessages } from './ui.js';
 import { forwardDialog, reportDialog, lightbox } from './dialogs.js';
 import { voiceSupported, startVoice, cancelVoice, voiceRecording, voiceNode } from './voice.js';
 import { meetingNode, canStartMeeting, startMeeting } from './meets.js';
+import { mutedSuffix, muteMenu, markUnread, toggleBookmark, reminderMenu } from './comfort.js';
 import { pollNode, eventNode, pollDialog, eventDialog, threadSummary, openThread, closeThread, threadMessage, threadIsOpenFor, queueDraft, canCreate } from './collab.js';
 
 const PAGE = 40;
@@ -79,6 +80,7 @@ export function initChat(container) {
     openConversation(id, { around });
   });
   store.on('details-changed', renderHeader);
+  store.on('messages-changed', (cid) => { if (cid === view.convId) renderList('keep'); });
   store.on('message-update', (m) => applyMessageUpdate(m));
   store.on('message-new', (m) => applyOwnNew(m));
   store.on('draft-remote', (cid) => { if (cid === view.convId && !view.editing) restoreDraft(); });
@@ -125,7 +127,7 @@ function renderHeader() {
     h('button', { class: 'flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 text-left transition hover:bg-slate-100 dark:hover:bg-neutral-800', onclick: toggleDetails, 'aria-label': 'Unterhaltungsdetails anzeigen' },
       convAvatar(c, 'md', true),
       h('span', { class: 'min-w-0' },
-        h('span', { class: 'flex items-center gap-1.5 truncate text-sm font-semibold' }, h('span', { class: 'truncate' }, c.name), c.muted ? icon('bell-off', 'text-sm text-slate-400') : null, c.pinned ? icon('pin', 'text-sm text-slate-400') : null),
+        h('span', { class: 'flex items-center gap-1.5 truncate text-sm font-semibold' }, h('span', { class: 'truncate' }, c.name), isMuted(c) ? h('span', { title: `Stummgeschaltet ${mutedSuffix(c)}`.trim(), class: 'inline-flex' }, icon('bell-off', 'text-sm text-slate-400')) : null, c.pinned ? icon('pin', 'text-sm text-slate-400') : null),
         h('span', { class: 'block truncate text-xs text-slate-500 dark:text-neutral-400' }, sub))),
     canStartMeeting(c) ? h('button', { class: 'btn-icon', 'aria-label': 'Videomeeting starten', title: 'Videomeeting starten', onclick: () => startMeeting(c.id) }, icon('video')) : '',
     h('button', { class: 'btn-icon', 'aria-label': 'In dieser Unterhaltung suchen', title: 'In dieser Unterhaltung suchen', onclick: () => store.emit('search-in', c.id) }, icon('search')),
@@ -151,10 +153,19 @@ export function convMenu(c, anchor) {
   if (c.type === 'notes') return;
   menu(anchor, [
     { label: c.pinned ? 'Nicht mehr anpinnen' : 'Anpinnen', icon: 'pin', onClick: () => setPref(c, { pinned: !c.pinned }) },
-    { label: c.muted ? 'Stummschaltung aufheben' : 'Stummschalten', icon: c.muted ? 'bell' : 'bell-off', onClick: () => setPref(c, { muted: !c.muted }) },
+    isMuted(c)
+      ? { label: `Stummschaltung aufheben${c.muted_until ? ` (${mutedSuffix(c)})` : ''}`, icon: 'bell', onClick: () => setPref(c, { muted: false }) }
+      : { label: 'Stummschalten …', icon: 'bell-off', onClick: () => muteMenu(c, anchor, setPref) },
     { label: c.archived ? 'Aus dem Archiv holen' : 'Archivieren', icon: 'archive', onClick: () => setPref(c, { archived: !c.archived }) },
-    { label: 'Als gelesen markieren', icon: 'check-double', onClick: () => markRead(c.id, true) },
+    c.unread > 0
+      ? { label: 'Als gelesen markieren', icon: 'check-double', onClick: () => markRead(c.id, true) }
+      : { label: 'Als ungelesen markieren', icon: 'envelope', onClick: () => unreadAndLeave(c) },
   ]);
+}
+
+/** Als ungelesen markieren; eine geöffnete Unterhaltung wird dafür verlassen (sonst würde sie sofort wieder als gelesen gelten). */
+async function unreadAndLeave(c, fromId = null) {
+  if (await markUnread(c, fromId) && store.activeId === c.id) closeConversation();
 }
 
 export async function setPref(c, prefs) {
@@ -163,6 +174,7 @@ export async function setPref(c, prefs) {
     if (res.conversation) store.upsertConversation(res.conversation);
     store.emit('conversations');
     if ('archived' in prefs) toast(prefs.archived ? 'Unterhaltung archiviert.' : 'Unterhaltung wiederhergestellt.', 'success', 2500);
+    if ('muted' in prefs) toast(prefs.muted ? `Stummgeschaltet ${mutedSuffix(res.conversation || c)}`.trim() + '.' : 'Stummschaltung aufgehoben.', 'success', 2500);
     if ('archived' in prefs && prefs.archived && store.activeId === c.id) closeConversation();
   } catch (e) { toast(e.message, 'error'); }
 }
@@ -503,6 +515,8 @@ function messageNode(m, { continues, last, group }) {
     for (const a of m.attachments) body.append(attachmentNode(a, own));
   }
   const meta = h('div', { class: `mt-1 flex items-center justify-end gap-1.5 text-[11px] ${own && !isCard ? 'text-white/75' : 'text-slate-400'}` },
+    m.bookmarked && !m.deleted ? h('span', { title: 'Gemerkt', class: 'inline-flex' }, icon('bookmark', 'text-sm')) : null,
+    m.reminder_at && !m.deleted ? h('span', { title: `Erinnerung ${fullDate(m.reminder_at)}`, class: 'inline-flex' }, icon('alarm', 'text-sm')) : null,
     m.edited_at && !m.deleted ? h('span', { title: `Bearbeitet ${fullDate(m.edited_at)}` }, 'bearbeitet') : null,
     h('time', { datetime: m.created_at || '', title: fullDate(m.created_at) }, timeOf(m.created_at)),
     own && !m.deleted ? statusIcon(m) : null);
@@ -607,7 +621,10 @@ function messageMenu(m, anchor) {
     { label: 'Reagieren', icon: 'smile', onClick: () => reactionPicker(m, anchor instanceof Element ? anchor : el.list) },
     m.body && m.kind === 'text' ? { label: 'Text kopieren', icon: 'copy', onClick: async () => toast((await copyText(m.body)) ? 'In die Zwischenablage kopiert.' : 'Kopieren nicht möglich.', 'success', 2000) } : null,
     m.kind === 'text' ? { label: 'Weiterleiten', icon: 'share', onClick: () => forwardDialog(m) } : null,
-    m.kind === 'text' && store.active?.type !== 'notes' && store.me?.role !== 'guest' ? { label: 'In Notizen speichern', icon: 'bookmark', onClick: () => saveToNotes(m) } : null,
+    m.kind === 'text' && store.active?.type !== 'notes' && store.me?.role !== 'guest' ? { label: 'In Notizen speichern', icon: 'note', onClick: () => saveToNotes(m) } : null,
+    m.kind !== 'meeting' ? { label: m.bookmarked ? 'Markierung entfernen' : 'Merken', icon: 'bookmark', onClick: () => toggleBookmark(m, () => renderList('keep')) } : null,
+    { label: m.reminder_at ? 'Erinnerung ändern …' : 'Erinnere mich …', icon: 'alarm', onClick: () => reminderMenu(m, anchor, () => renderList('keep')) },
+    !own && m.sender ? { label: 'Ab hier als ungelesen markieren', icon: 'envelope', onClick: () => unreadAndLeave(c, m.id) } : null,
     canEdit(m) && m.body ? { divider: true } : null,
     canEdit(m) && m.body ? { label: 'Bearbeiten', icon: 'edit', onClick: () => startEdit(m) } : null,
     !own ? { label: 'Melden', icon: 'flag', onClick: () => reportDialog(m) } : null,
